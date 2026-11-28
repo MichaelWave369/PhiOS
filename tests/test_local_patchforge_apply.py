@@ -104,6 +104,8 @@ def test_cli_wrong_confirmation(tmp_path, monkeypatch, capsys):
     file = tmp_path / "candidate.json"
     file.write_bytes(candidate())
     monkeypatch.setattr("sys.argv", ["apply", "--candidate", str(file), "--apply-disposable"])
+    monkeypatch.setattr(apply.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(apply.sys.stdout, "isatty", lambda: True)
     monkeypatch.setattr("builtins.input", lambda _: "no")
     assert apply.main() == 2
     assert "REFUSED_OR_INCOMPLETE" in capsys.readouterr().out
@@ -122,3 +124,15 @@ def test_failed_replace_never_reports_success(tmp_path, monkeypatch):
         apply.apply_disposable(raw, approval(raw))
     directory, = tmp_path.iterdir()
     assert (directory / apply.FILENAME).read_bytes() == forge.SOURCE.encode()
+
+
+def test_cli_noninteractive_refuses(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(apply.tempfile, "tempdir", str(tmp_path))
+    file = tmp_path / "candidate.json"
+    file.write_bytes(candidate())
+    monkeypatch.setattr("sys.argv", ["apply", "--candidate", str(file), "--apply-disposable"])
+    monkeypatch.setattr(apply.sys.stdin, "isatty", lambda: False)
+    monkeypatch.setattr("builtins.input", lambda _: pytest.fail("unexpected input"))
+    assert apply.main() == 2
+    assert "REFUSED_OR_INCOMPLETE" in capsys.readouterr().out
+    assert list(tmp_path.iterdir()) == [file]
