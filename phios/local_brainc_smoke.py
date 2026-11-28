@@ -60,19 +60,22 @@ def request(method, path, token=None, payload=None, timeout=60):
         conn.close()
 
 
-def check_ready(value, model, message_count):
+def check_ready(value, model, message_count, backend="ollama"):
+    if backend not in ("ollama", "phiserve"):
+        raise ValueError("unsupported backend")
+    other = "phiserve" if backend == "ollama" else "ollama"
     checks = value.get("checks")
     if not isinstance(checks, dict) or value.get("status") != "ok":
         raise ValueError("BrainC readiness not established")
-    db, ollama = checks.get("database"), checks.get("ollama")
+    db, runtime = checks.get("database"), checks.get(backend)
     if (not isinstance(db, dict) or db.get("status") != "ok"
             or type(db.get("message_count")) is not int
             or db["message_count"] != message_count
-            or not isinstance(ollama, dict) or ollama.get("status") != "ok"
-            or ollama.get("configured_model_registered") is not True
-            or not isinstance(ollama.get("models"), list)
-            or ollama["models"].count(model) != 1
-            or "phiserve" in checks or "local_inference" in checks):
+            or not isinstance(runtime, dict) or runtime.get("status") != "ok"
+            or runtime.get("configured_model_registered") is not True
+            or not isinstance(runtime.get("models"), list)
+            or runtime["models"].count(model) != 1
+            or other in checks or "local_inference" in checks):
         raise ValueError("unexpected database or runtime state")
 
 
@@ -89,14 +92,16 @@ def check_history(value, session, expected):
             raise ValueError("unexpected persisted conversation")
 
 
-def smoke(model, token, timeout=60):
+def smoke(model, token, timeout=60, *, backend="ollama"):
+    if backend not in ("ollama", "phiserve"):
+        raise ValueError("unsupported backend")
     if (not valid_model(model) or "cloud" in model.lower()
             or not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9._~-]{20,4096}", token)
             or type(timeout) is not int or not 1 <= timeout <= 120):
         raise ValueError("invalid pilot configuration")
     session = "pilot-" + uuid.uuid4().hex
     history_path = "/history?conversation_id=" + session
-    check_ready(request("GET", "/health/ready", timeout=timeout), model, 0)
+    check_ready(request("GET", "/health/ready", timeout=timeout), model, 0, backend)
     prefs = request("GET", "/preferences", token, timeout=timeout)
     if prefs.get("model") != model or prefs.get("system_prompt_override"):
         raise ValueError("unexpected model preference or custom override")
@@ -115,10 +120,13 @@ def smoke(model, token, timeout=60):
                       "persisted_history_matches": True})
         if answer != target:
             break
-    check_ready(request("GET", "/health/ready", timeout=timeout), model, len(expected))
+    check_ready(request("GET", "/health/ready", timeout=timeout), model, len(expected), backend)
     passed = len(turns) == 2 and all(row["exact_match"] for row in turns)
     return {
-        "schema": "phios.local-intelligence.brainc-smoke.r03c",
+        "schema": ("phios.local-intelligence.brainc-smoke.r05b" if backend == "phiserve"
+                   else "phios.local-intelligence.brainc-smoke.r03c"),
+        "reported_backend": backend,
+        "shared_daemon_process_reuse_verified": False,
         "status": "NATIVE_CHAT_MATCH_REVIEW_ONLY" if passed else "RESPONSE_MISMATCH",
         "turns": turns,
         "reported_empty_database_preflight": True,
@@ -134,6 +142,7 @@ def smoke(model, token, timeout=60):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True)
+    parser.add_argument("--backend", choices=("ollama", "phiserve"), default="ollama")
     parser.add_argument("--timeout", type=int, default=60)
     parser.add_argument("--run-live", action="store_true")
     parser.add_argument("--confirm-disposable-offline", action="store_true")
@@ -145,7 +154,7 @@ def main():
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
             token = getpass.getpass("Disposable BrainC access token: ")
-        report = smoke(args.model, token, args.timeout)
+        report = smoke(args.model, token, args.timeout, backend=args.backend)
     except (OSError, ValueError, http.client.HTTPException, EOFError, RecursionError, getpass.GetPassWarning):
         print(json.dumps({"status": "PILOT_OR_RESPONSE_UNQUALIFIED"}))
         return 2
