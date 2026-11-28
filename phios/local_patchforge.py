@@ -5,12 +5,13 @@ import ast
 import hashlib
 import json
 from pathlib import Path
+from typing import cast
 
 from phios.local_builder_review import MAX_INPUT, TASKS, review as review_repairs, unique_object
 
 MAX_SOURCE = 4096
 SOURCE = "".join(
-    f"def {task['id']}({', '.join(task['parameters'])}):\n"
+    f"def {task['id']}({', '.join(cast(tuple[str, ...], task['parameters']))}):\n"
     f"    return {task['buggy']}\n\n"
     for task in TASKS
 )
