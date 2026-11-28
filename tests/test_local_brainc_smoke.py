@@ -10,7 +10,8 @@ ACCESS = "test-access-token-not-real-123"
 
 
 def fake_backend(monkeypatch, *, initial_count=0, preference=MODEL,
-                 answers=("READY", pilot.TOKEN), bad_history=False):
+                 answers=("READY", pilot.TOKEN), bad_history=False,
+                 backend="ollama", dual_backend=False, change_backend=False):
     calls = []
     messages = []
     replies = iter(answers)
@@ -18,10 +19,13 @@ def fake_backend(monkeypatch, *, initial_count=0, preference=MODEL,
     def request(method, path, token=None, payload=None, timeout=60):
         calls.append((method, path, token, payload))
         if path == "/health/ready":
-            return {"status": "ok", "checks": {
-                "database": {"status": "ok", "message_count": initial_count + len(messages)},
-                "ollama": {"status": "ok", "models": [MODEL], "configured_model_registered": True},
-            }}
+            active = "ollama" if change_backend and messages else backend
+            runtime = {"status": "ok", "models": [MODEL], "configured_model_registered": True}
+            checks = {"database": {"status": "ok", "message_count": initial_count + len(messages)},
+                      active: runtime}
+            if dual_backend:
+                checks["phiserve" if active == "ollama" else "ollama"] = runtime
+            return {"status": "ok", "checks": checks}
         assert token == ACCESS
         if path == "/preferences":
             return {"model": preference, "system_prompt_override": None}
@@ -136,3 +140,40 @@ def test_http_rejects_unqualified_chat(monkeypatch, status, headers, body):
 def test_route_rejects_arbitrary_target():
     with pytest.raises(ValueError):
         pilot.request("DELETE", "/history", ACCESS)
+
+
+def test_explicit_phiserve_native_pilot(monkeypatch):
+    calls = fake_backend(monkeypatch, backend="phiserve")
+    report = pilot.smoke(MODEL, ACCESS, backend="phiserve")
+    assert report["schema"] == "phios.local-intelligence.brainc-smoke.r05b"
+    assert report["status"] == "NATIVE_CHAT_MATCH_REVIEW_ONLY"
+    assert report["reported_backend"] == "phiserve"
+    assert not report["shared_daemon_process_reuse_verified"]
+    assert not report["backend_identity_verified"]
+    assert sum(row[0] == "POST" for row in calls) == 2
+
+
+@pytest.mark.parametrize("expected,actual,dual", [
+    ("phiserve", "ollama", False),
+    ("ollama", "phiserve", False),
+    ("phiserve", "phiserve", True),
+])
+def test_wrong_or_ambiguous_provider_blocks_chat(monkeypatch, expected, actual, dual):
+    calls = fake_backend(monkeypatch, backend=actual, dual_backend=dual)
+    with pytest.raises(ValueError):
+        pilot.smoke(MODEL, ACCESS, backend=expected)
+    assert not any(row[0] == "POST" for row in calls)
+
+
+def test_provider_change_at_final_readiness_fails(monkeypatch):
+    calls = fake_backend(monkeypatch, backend="phiserve", change_backend=True)
+    with pytest.raises(ValueError):
+        pilot.smoke(MODEL, ACCESS, backend="phiserve")
+    assert sum(row[0] == "POST" for row in calls) == 2
+
+
+def test_invalid_backend_no_network(monkeypatch):
+    calls = fake_backend(monkeypatch)
+    with pytest.raises(ValueError):
+        pilot.smoke(MODEL, ACCESS, backend="remote")
+    assert calls == []
