@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import sys
 
 from phios.local_builder_review import MAX_INPUT, unique_object
 from phios.local_patchforge import BASE_SHA, SOURCE, review
@@ -91,6 +92,8 @@ def main():
         print(json.dumps(preview, indent=2, ensure_ascii=True))
         if not args.apply_disposable:
             return 0
+        if not sys.stdin.isatty() or not sys.stdout.isatty():
+            raise ValueError("interactive terminal required")
         # The preview and application use the same in-memory envelope.
         approval = input("Type APPLY followed by the complete candidate SHA-256: ")
         result = apply_disposable(raw, approval)
