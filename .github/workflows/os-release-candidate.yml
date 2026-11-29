@@ -85,11 +85,13 @@ jobs:
           PY
       - name: Emit bounded qualification metadata for review
         if: always()
+        env:
+          PHIOS_REVIEW_SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           /usr/bin/python3 -I - <<'PY'
           import hashlib, json, os, re
           from pathlib import Path
-          source = os.environ['GITHUB_SHA']
+          source = os.environ['PHIOS_REVIEW_SOURCE']
           assert re.fullmatch('[0-9a-f]{40}', source)
           roots = [('PhiOS/PhiOS/dist/fixture-free', Path('dist/fixture-free'))]
           roots += [('_temp/' + name, Path(os.environ['RUNNER_TEMP'], name)) for name in ["phios-preview","phios-normal-installed"]]
