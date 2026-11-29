@@ -1,0 +1,46 @@
+name: PhiOS ANC R9c observation integration
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  anc-observation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m unittest discover -s tests -p test_anc_observation_r9c.py -v
+      - uses: actions/checkout@v4
+        with:
+          repository: MichaelWave369/ANC
+          ref: cfa485ffa5a1be87e8e35bf1ed4486c7e1e08e6c
+          path: .anchor-anc
+          persist-credentials: false
+      - run: git -C .anchor-anc rev-parse HEAD | grep -Fx cfa485ffa5a1be87e8e35bf1ed4486c7e1e08e6c
+      - run: python -m pip install maturin==1.8.3
+      - run: rustup toolchain install 1.85.0 --profile minimal
+      - run: cargo +1.85.0 fetch --locked --manifest-path .anchor-anc/crates/anc-python/Cargo.toml
+      - name: Build pinned release wheel
+        env:
+          RUSTUP_TOOLCHAIN: 1.85.0
+        run: |
+          python -m maturin build --release --locked --offline --manifest-path .anchor-anc/crates/anc-python/Cargo.toml --interpreter python --out /tmp/anc-r9c-wheels
+          python -m pip install --no-deps --no-index --find-links /tmp/anc-r9c-wheels anc-native==0.1.0
+      - name: Real cross-repository acceptance
+        run: |
+          mkdir -p /tmp/anc-r9c-receipts
+          PYTHONPATH="$PWD:$PWD/.anchor-anc" python -P scripts/anc_r9c_acceptance.py > /tmp/anc-r9c-receipts/report.json
+          git rev-parse HEAD > /tmp/anc-r9c-receipts/phios-commit.txt
+          git -C .anchor-anc rev-parse HEAD > /tmp/anc-r9c-receipts/anc-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phios-anc-r9c-acceptance
+          path: /tmp/anc-r9c-receipts/
