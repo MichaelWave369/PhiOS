@@ -1,0 +1,53 @@
+{
+  "schema": "phios.native-observation.v2",
+  "status": "REPORTED_UNVERIFIED",
+  "mode": "OBSERVATION_ONLY",
+  "producer_authenticated": false,
+  "native_execution_performed": false,
+  "adapter_changed": false,
+  "authority": "NONE",
+  "grants": [],
+  "reported_source": {
+    "repository": "MichaelWave369/PhiKernel",
+    "commit": "632b0b65c740daff8d76f9654c53d069bfc5f9ee",
+    "source_sha256": "80bc648f16e85639fb509a0b8007eeed103b3655b9bc56694bc3362ae6d9d75e",
+    "image_sha256": "3a5c7caaeef802ab42e7cc4e3c79d0ba31a29931f8df772199c5e7329341a0f1",
+    "serial_sha256": "3f88cb863e10eea90d9721b874b9cfe425b1ac196e38f8115228c04ba30f0bc9",
+    "firmware_code_sha256": "624e06de18b4fa535e90db7160d00d3d07d206422b89999bf1e27d920264e4e0"
+  },
+  "reported_status": "EMULATION_VERIFIED",
+  "reported_observations": {
+    "native_boot": true,
+    "firmware_handoff": true,
+    "supervisor_page_faults": true,
+    "timer_interrupts": true,
+    "user_processes": true,
+    "persistent_storage": false,
+    "native_network": false,
+    "native_graphics": false,
+    "hardware_qualified": false,
+    "release_qualified": false,
+    "owned_descriptors": true,
+    "guarded_kernel_stacks": true,
+    "bounded_kernel_heap": true,
+    "preemptive_scheduler": true,
+    "resource_reclamation": true,
+    "capability_ipc": true,
+    "authorized_shared_memory": true,
+    "capability_discovery": true,
+    "native_driver_isolation": false,
+    "signed_updates": false
+  },
+  "reported_reference_profile": "X86_64_QEMU_R02_PROCESS_REFERENCE",
+  "reported_limits": {
+    "vcpus": 1,
+    "processes": 8,
+    "kernel_heap_slabs": 128,
+    "kernel_slab_bytes": 256,
+    "user_heap_pages": 4,
+    "message_bytes": 64,
+    "queue_messages": 4,
+    "starvation_ticks": 8,
+    "clock_unit": "APIC_TICK"
+  }
+}
