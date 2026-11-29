@@ -48,7 +48,7 @@ LIMITS = {
     "builder": local_builder_review.MAX_INPUT,
     "patchforge": local_builder_review.MAX_INPUT,
     "genesis007": local_genesis_review.MAX_BYTES,
-    "phibuddy": 4 * 1024 * 1024,
+    "phibuddy": local_companion_review.MAX_REPORT,
 }
 
 
@@ -105,7 +105,8 @@ def review_artifact(kind: str, raw: bytes, *, model: str | None = None,
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command")
-    sub.add_parser("catalog", help="offline qualification ladder and capability inventory")
+    overview = sub.add_parser("catalog", help="offline qualification ladder and capability inventory")
+    overview.add_argument("--format", choices=("json", "text"), default="json")
     inspect = sub.add_parser("review", help="review one explicit local artifact offline")
     inspect.add_argument("--kind", choices=sorted(LIMITS), required=True)
     inspect.add_argument("--file", required=True)
@@ -113,7 +114,13 @@ def main():
     inspect.add_argument("--depth", choices=("quick", "debate"))
     args = parser.parse_args()
     if args.command in (None, "catalog"):
-        print(json.dumps(catalog(), indent=2, allow_nan=False))
+        if getattr(args, "format", "json") == "text":
+            print("PHI LOCAL INTELLIGENCE | OFFLINE | FIELD STATUS NOT OBSERVED")
+            for rung, name, command, boundary in STAGES:
+                print(f"\n{rung} | {name}\n  {command}\n  {boundary}")
+            print("\nNo service launched. No authority granted.")
+        else:
+            print(json.dumps(catalog(), indent=2, allow_nan=False))
         return 0
     try:
         with Path(args.file).open("rb") as stream:
