@@ -1,0 +1,31 @@
+{
+  "schema": "phios.native-observation.v1",
+  "status": "REPORTED_UNVERIFIED",
+  "mode": "OBSERVATION_ONLY",
+  "producer_authenticated": false,
+  "native_execution_performed": false,
+  "adapter_changed": false,
+  "authority": "NONE",
+  "grants": [],
+  "reported_source": {
+    "repository": "MichaelWave369/PhiKernel",
+    "commit": "8d3690336078d7a4d3e4444ba883192d2fda5707",
+    "source_sha256": "e1a8efbaa5b08c7c22e009e3049f545c7cc16f9077ba873a73002104b217a300",
+    "image_sha256": "ae8cefd4ee2abaafc610de08a1f3a06f88474b06f58b4ee32e993d51092a0e42",
+    "serial_sha256": "1ae20ef5340d9db917489213a86b47811b7698fb60f13b434909daaa1401a157",
+    "firmware_code_sha256": "624e06de18b4fa535e90db7160d00d3d07d206422b89999bf1e27d920264e4e0"
+  },
+  "reported_status": "EMULATION_VERIFIED",
+  "reported_observations": {
+    "native_boot": true,
+    "firmware_handoff": true,
+    "supervisor_page_faults": true,
+    "timer_interrupts": true,
+    "user_processes": false,
+    "persistent_storage": false,
+    "native_network": false,
+    "native_graphics": false,
+    "hardware_qualified": false,
+    "release_qualified": false
+  }
+}
