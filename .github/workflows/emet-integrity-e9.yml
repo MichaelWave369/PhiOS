@@ -1,0 +1,92 @@
+name: EMET PhiOS integrity E9
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  advisory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: MichaelWave369/XiPhiOmega
+          ref: 16786d24b2d9e83cb090021273c12564cc27c910
+          path: dependencies/xpo
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: MichaelWave369/PhiMemory9
+          ref: d6e5ab1bead458d9af37636d2e81782bf4314276
+          path: dependencies/xpo/dependencies/memory
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: MichaelWave369/PhiGenesis
+          ref: e5996fd680ad39f051f31659a20f8d546f1c0991
+          path: dependencies/xpo/dependencies/genesis-e3
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: MichaelWave369/PhiGenesis
+          ref: a58b4d25509d96c1c7a502cb82009def1f42a55a
+          path: dependencies/xpo/dependencies/genesis-e6
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: MichaelWave369/NBGPocketMesh
+          ref: 0687f10970989194d4af554d9b189c7ce8a1ad15
+          path: dependencies/xpo/dependencies/mesh-e3
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: MichaelWave369/NBGPocketMesh
+          ref: 7912d5bab40effb621906833f0ab83bad511018f
+          path: dependencies/xpo/dependencies/mesh-e4
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: MichaelWave369/Altermath
+          ref: 919f3ec1fedb0f447d8bbec56cf9bccb7a4eecc8
+          path: dependencies/xpo/dependencies/altermath
+          persist-credentials: false
+      - run: python -m unittest discover -s tests -p test_emet_integrity_advisory.py -v
+      - name: Generate actual E8 report from merged native source
+        working-directory: dependencies/xpo
+        run: python scripts/emet_ecosystem.py generate dependencies ecosystem.json
+      - name: Consume actual E8 output and preserve HELD
+        shell: bash
+        run: |
+          set +e
+          python -m phios.emet_integrity_advisory dependencies/xpo/ecosystem.json > emet-phios-advisory.json
+          code=$?
+          set -e
+          test "$code" -eq 3
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          raw=Path("dependencies/xpo/ecosystem.json").read_bytes()
+          result=json.loads(Path("emet-phios-advisory.json").read_bytes())
+          assert result["report_sha256"]==hashlib.sha256(raw).hexdigest()
+          assert result["status"]=="HELD" and result["authority"]=="NONE" and result["release"]=="BLOCKED"
+          assert result["contract_matched"] is True and result["evidence_verified"] is False
+          assert result["execution_authorized"] is False and result["live_ready"] is False
+          assert len(result["stage_declarations"])==7 and len(result["limitations"])==8
+          assert all(v is False for v in result["limitations"].values())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emet-phios-integrity-advisory
+          path: emet-phios-advisory.json
+          if-no-files-found: error
