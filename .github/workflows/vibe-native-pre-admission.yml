@@ -1,0 +1,52 @@
+name: Vibe native pre-admission (no execution authority)
+on:
+  pull_request:
+    paths:
+      - 'phios/vibe_native_admission.py'
+      - 'tests/test_vibe_native_admission.py'
+      - '.github/workflows/vibe-native-pre-admission.yml'
+      - 'docs/PHIOS_VIBE_NATIVE_PRE_ADMISSION.md'
+  push:
+    branches: [main]
+    paths:
+      - 'phios/vibe_native_admission.py'
+      - 'tests/test_vibe_native_admission.py'
+      - '.github/workflows/vibe-native-pre-admission.yml'
+      - 'docs/PHIOS_VIBE_NATIVE_PRE_ADMISSION.md'
+permissions:
+  contents: read
+jobs:
+  pinned-native-witness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: MichaelWave369/Vibe
+          ref: b5a0829b5eb13f342be4c8bfeb4d72213831c237
+          path: .interop/vibe
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install consumer and pinned producer
+        run: python -m pip install -e . -e .interop/vibe pytest
+      - name: Produce actual Vibe contract and independent verifier
+        run: |
+          test "$(git -C .interop/vibe rev-parse HEAD)" = "b5a0829b5eb13f342be4c8bfeb4d72213831c237"
+          witness="$RUNNER_TEMP/vibe-witness"
+          mkdir "$witness"
+          vibec native-contract .interop/vibe/vibe/examples/native_borrow_rust.vibe --out "$witness/contract.txt"
+          vibec cargo-export .interop/vibe/vibe/examples/native_borrow_rust.vibe --out "$witness/project"
+          cargo build --offline --locked --manifest-path .interop/vibe/native/verifier/Cargo.toml --target-dir "$witness/target"
+          cp "$witness/project/src/lib.rs" "$witness/artifact.rs"
+          cp "$witness/target/debug/vibe-native-verifier" "$witness/verifier"
+          "$witness/verifier" "$witness/contract.txt" "$witness/artifact.rs"
+          echo "PHIOS_VIBE_WITNESS_DIR=$witness" >> "$GITHUB_ENV"
+      - name: Require actual cross-repo permission witness and denial cases
+        run: |
+          test -n "$PHIOS_VIBE_WITNESS_DIR"
+          python -m pytest tests/test_vibe_native_admission.py -q
