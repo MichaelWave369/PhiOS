@@ -28,3 +28,35 @@ unapproved pair, timeout, and non-authority receipts.
 Next gate: bind reviewed evidence to authenticated provenance and current
 authority epoch before any future execution request. PhiKernel remains
 unchanged; no QEMU or native execution witness is claimed here.
+
+## R0.5b: authenticated local review and authority binding
+
+The host-only `phios.vibe_native_approval` API issues a domain-separated
+HMAC-SHA256 approval only after explicit operator confirmation, current
+permission reconstructed from authoritative grant/revoke events, and successful
+R0.5a native review. It binds source, contract, artifact, review receipt,
+verifier policy, pinned producer contract baseline, operator, principal and
+AuthorityEpoch. The dedicated 32-byte key, identity, clock, ceiling, policy
+and complete authoritative event history must be supplied by the trusted host;
+never deserialize these as candidate-controlled inputs.
+
+Approval expires within five minutes or the next known authority transition,
+whichever comes first. Evaluation reauthenticates the HMAC, checks exact
+evidence and policy, reconstructs the signed observation against current
+history (including newly known future events), checks current authority and
+re-runs the pinned native verifier. Changed policy, revocation, expiry,
+tampering and failed re-verification fail closed. A valid receipt is evidence
+of eligibility at the trusted observation time, not a bearer token.
+
+Source bytes are authenticated as reviewed bytes, not independently parsed
+or proven equivalent to the projection. HMAC proves possession of a shared
+local operator key, not publisher identity, asymmetric signatures or build
+provenance. The host must provide fresh complete history and trustworthy
+time. No key storage, production broker, nonce consumption, replay-resistant
+lease, persistence, ledger append, candidate execution or kernel admission is
+introduced; repeated evaluations remain non-effectful. A later effect gate
+must independently check live authority and consume a scoped request.
+
+Dedicated interop CI uses the real pinned Vibe producer and Rust verifier
+for issuance, authenticated recheck and revocation denial. Local unit tests
+cover tampering, key mismatch, identity/policy changes and time boundaries.

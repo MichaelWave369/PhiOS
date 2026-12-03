@@ -3,14 +3,22 @@ on:
   pull_request:
     paths:
       - 'phios/vibe_native_admission.py'
+      - 'phios/vibe_native_approval.py'
+      - 'phios/authority_epoch.py'
+      - 'phios/mandala/authority_projection.py'
       - 'tests/test_vibe_native_admission.py'
+      - 'tests/test_vibe_native_approval.py'
       - '.github/workflows/vibe-native-pre-admission.yml'
       - 'docs/PHIOS_VIBE_NATIVE_PRE_ADMISSION.md'
   push:
     branches: [main]
     paths:
       - 'phios/vibe_native_admission.py'
+      - 'phios/vibe_native_approval.py'
+      - 'phios/authority_epoch.py'
+      - 'phios/mandala/authority_projection.py'
       - 'tests/test_vibe_native_admission.py'
+      - 'tests/test_vibe_native_approval.py'
       - '.github/workflows/vibe-native-pre-admission.yml'
       - 'docs/PHIOS_VIBE_NATIVE_PRE_ADMISSION.md'
 permissions:
@@ -49,4 +57,4 @@ jobs:
       - name: Require actual cross-repo permission witness and denial cases
         run: |
           test -n "$PHIOS_VIBE_WITNESS_DIR"
-          python -m pytest tests/test_vibe_native_admission.py -q
+          python -m pytest tests/test_vibe_native_admission.py tests/test_vibe_native_approval.py -q
