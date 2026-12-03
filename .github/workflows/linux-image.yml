@@ -23,6 +23,34 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Prepare bounded QEMU and OVMF host dependencies
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          # apt's per-request retries alone cannot bound a stalled mirror.
+          # Fail before building the ISO, preserving the actual VM/recovery gate.
+          retry_apt() {
+            local budget="$1"
+            shift
+            local attempt
+            for attempt in 1 2; do
+              if sudo timeout --kill-after=10s "$budget" apt-get \
+                -o Acquire::http::Timeout=20 \
+                -o Acquire::https::Timeout=20 \
+                -o Acquire::Retries=1 "$@"; then
+                return 0
+              fi
+              echo "::warning::APT attempt $attempt failed: $*"
+              if [[ "$attempt" == 1 ]]; then sleep 5; fi
+            done
+            echo "::error::Host dependency setup failed: $*"
+            return 1
+          }
+          retry_apt 120s -o APT::Update::Error-Mode=any update
+          retry_apt 180s install -y qemu-system-x86 ovmf python3-pil
+          qemu-system-x86_64 --version
+          sha256sum /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_VARS_4M.fd
+
       - name: Build an unsigned development image in isolated Arch Linux
         run: |
           set -euo pipefail
@@ -40,8 +68,6 @@ jobs:
       - name: Qualify the exact ISO in a disposable UEFI VM
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 ovmf python3-pil
           echo 'QEMU qualification runner:'
           grep '^PRETTY_NAME=' /etc/os-release
           uname -r
