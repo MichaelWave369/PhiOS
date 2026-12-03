@@ -27,6 +27,9 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p 'test_thinktank_qemu_held_gate.py' -v
           python3 -m py_compile packaging/linux/tests/thinktank_guest_hold_probe.py packaging/linux/tests/thinktank_guest_hold_validator.py packaging/linux/tests/qemu_install.py
+      - name: Prepare bounded QEMU and OVMF host dependencies
+        timeout-minutes: 22
+        run: bash packaging/linux/tests/prepare_qemu_host.sh normal
       - name: Build the exact source with production profile and no QA fixtures
         run: |
           set -euo pipefail
@@ -44,8 +47,6 @@ jobs:
       - name: Validate SBOM and qualify this unmodified ISO through normal PAM
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 ovmf python3-pil python3-venv
           echo 'QEMU qualification runner:'
           grep '^PRETTY_NAME=' /etc/os-release
           uname -r
